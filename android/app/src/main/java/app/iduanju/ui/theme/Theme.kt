@@ -140,9 +140,12 @@ private val Light = IdjColors(
 
 val LocalIdjColors = staticCompositionLocalOf { Dark }
 
-/** The player, image viewer and readers stay dark: wrap them in `IdjTheme(dark = true)`. */
+/**
+ * The player, image viewer and readers stay dark: wrap them in `IdjTheme(dark = true)`.
+ * 不传 dark 时按「我的 → 外观 → 主题模式」（自动/浅色/深色）决定深浅。
+ */
 @Composable
-fun IdjTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun IdjTheme(dark: Boolean = AvboxThemePref.resolveDark(), content: @Composable () -> Unit) {
     val colors = if (dark) Dark else Light
     // AVBox 主题配色：选中种子色时，主色/辅色/第三色取 MaterialKolor 由种子色生成的配色；
     // 背景、表面、描边保持 iDuanJu 原生 token，玻璃质感不受影响。默认种子保持原样。

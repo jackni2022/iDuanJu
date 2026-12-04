@@ -1,26 +1,42 @@
 package app.iduanju.ui.profile
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,9 +51,14 @@ import app.iduanju.ui.components.*
 import app.iduanju.ui.home.rootBottomInset
 import app.iduanju.ui.theme.AvboxSeeds
 import app.iduanju.ui.theme.AvboxStyles
+import app.iduanju.ui.theme.AvboxThemeMode
 import app.iduanju.ui.theme.AvboxThemePref
 import app.iduanju.ui.theme.IdjDarkColors
 import app.iduanju.ui.theme.IdjThemeColors
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -530,31 +551,39 @@ internal fun CoverCell(title: String, cover: String, modifier: Modifier = Modifi
 private fun AppearanceRows() {
     val c = IdjThemeColors
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pickerOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        // AVBox 主题配色：8 个种子色圆点 + 9 种配色风格；默认恢复 iDuanJu 原生深/浅色。
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("主题配色", color = c.text, fontSize = 16.sp)
-            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                item {
-                    val defaultOn = AvboxThemePref.isDefault
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(c.glass)
-                            .clickable { AvboxThemePref.updateSeed(AvboxSeeds.DEFAULT) }
-                            .border(if (defaultOn) 2.dp else 1.dp, if (defaultOn) c.text else c.hairline, CircleShape)
-                            .testTag("profile.theme.seed.默认"),
-                        contentAlignment = Alignment.Center,
-                    ) { Text("默", color = c.secondary, fontSize = 12.sp) }
-                }
-                items(AvboxSeeds.ALL.drop(1)) { seed ->
-                    val on = AvboxThemePref.seed == seed
-                    Box(
-                        Modifier.size(32.dp).clip(CircleShape).background(seed.color)
-                            .clickable { AvboxThemePref.updateSeed(seed) }
-                            .border(if (on) 2.dp else 1.dp, if (on) c.text else c.hairline, CircleShape)
-                            .testTag("profile.theme.seed.${seed.label}"),
-                    ) {}
+        // 主题模式：自动 / 浅色 / 深色，与 AVBox 的 ThemeModeRow 同款（切深色整站变暗）。
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("主题模式", color = c.text, fontSize = 16.sp)
+            SegmentedTabs(AvboxThemeMode.entries, AvboxThemePref.mode, { it.label }, { AvboxThemePref.updateMode(it) })
+        }
+        RowDivider()
+        // 主题配色：AVBox 的 8 张种子色预览卡（卡上直接画出该种子色的主色/辅色/第三色），
+        // 点卡立即换色；右上角「默认」恢复 iDuanJu 原生深/浅色。
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("主题配色", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                ToneChip("默认", AvboxThemePref.isDefault, small = true) { AvboxThemePref.updateSeed(0) }
+            }
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AvboxSeeds.ALL.drop(1).chunked(4).forEach { rowSeeds ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        rowSeeds.forEach { seed -> AvboxSeedCard(seed, Modifier.weight(1f)) }
+                    }
                 }
             }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("自定义颜色", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                val swatchColor = if (AvboxThemePref.seedArgb != 0) Color(AvboxThemePref.seedArgb) else c.accent
+                Box(
+                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(swatchColor)
+                        .border(1.dp, c.hairline, RoundedCornerShape(8.dp))
+                        .clickable { pickerOpen = true }
+                        .testTag("profile.theme.custom"),
+                ) {}
+            }
+            Text("配色风格", color = c.text, fontSize = 16.sp)
             LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(AvboxStyles.ALL) { s ->
                     ToneChip(s.label, AvboxThemePref.style == s, enabled = !AvboxThemePref.isDefault) { AvboxThemePref.updateStyle(s) }
@@ -584,6 +613,167 @@ private fun AppearanceRows() {
             app.iduanju.ui.tv.TvModePrefs.switchToTvUi(ctx)
         }
     }
+
+    if (pickerOpen) {
+        val initialArgb = if (AvboxThemePref.seedArgb != 0) AvboxThemePref.seedArgb else c.accent.toArgb()
+        AvboxColorPickerSheet(
+            initialColor = initialArgb,
+            onConfirm = { argb -> AvboxThemePref.updateSeed(argb) },
+            onDismiss = { pickerOpen = false },
+        )
+    }
+}
+
+/**
+ * AVBox 的种子色预览卡：正方形卡片，底色是该种子色的 surfaceContainer，
+ * 上方一条主色、右上角选中打勾、下方两条辅色/第三色 + 名字。
+ * 预览按当前配色风格实时算，换风格卡片也跟着变。
+ */
+@Composable
+private fun AvboxSeedCard(seed: app.iduanju.ui.theme.AvboxSeed, modifier: Modifier = Modifier) {
+    val style = AvboxThemePref.style.style
+    val preview = remember(seed.argb, style) { AvboxThemePref.previewScheme(seed.argb, style) }
+    val selected = AvboxThemePref.seedArgb == seed.argb
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        modifier
+            .aspectRatio(1f)
+            .clip(shape)
+            .background(preview.surfaceContainer)
+            .border(if (selected) 2.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+            .clickable { AvboxThemePref.updateSeed(seed.argb) }
+            .testTag("profile.theme.seed.${seed.label}")
+            .padding(10.dp),
+    ) {
+        Box(
+            Modifier.align(Alignment.TopStart).fillMaxWidth(0.6f).height(11.dp)
+                .background(preview.primary, RoundedCornerShape(6.dp)),
+        )
+        if (selected) {
+            Box(
+                Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(14.dp))
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Box(Modifier.weight(1f).height(11.dp).background(preview.secondary, RoundedCornerShape(3.dp)))
+                Box(Modifier.weight(1f).height(11.dp).background(preview.tertiary, RoundedCornerShape(3.dp)))
+            }
+            Text(seed.label, color = preview.onSurface, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+/** AVBox 的取色器：HSV 色轮 + 亮度滑条 + 初始/当前对比，确定后把选中的颜色当种子色。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AvboxColorPickerSheet(initialColor: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+    val initialHsv = remember(initialColor) { FloatArray(3).also { android.graphics.Color.colorToHSV(initialColor, it) } }
+    var hsv by remember { mutableStateOf(initialHsv.copyOf()) }
+    val currentColor = remember(hsv) { android.graphics.Color.HSVToColor(hsv) }
+    val c = IdjThemeColors
+    GlassBottomSheet(onDismissRequest = onDismiss, title = "自定义颜色", contentPadding = PaddingValues(horizontal = 24.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            HueSatWheelPicker(hsv = hsv, onHsvChanged = { hsv = it })
+            Spacer(Modifier.height(12.dp))
+            Text("亮度 ${(hsv[2] * 100f).toInt()}%", color = c.secondary, fontSize = 13.sp)
+            Slider(
+                value = hsv[2],
+                onValueChange = { v -> hsv = floatArrayOf(hsv[0], hsv[1], v) },
+                valueRange = 0f..1f,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            ColorCompareRow(initialColor = initialColor, currentColor = currentColor)
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onDismiss) { Text("取消") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { onConfirm(currentColor); onDismiss() }) { Text("确定") }
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable
+private fun ColorCompareRow(initialColor: Int, currentColor: Int) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ColorPreviewColumn(label = "初始", color = initialColor)
+        ColorPreviewColumn(label = "当前", color = currentColor)
+    }
+}
+
+@Composable
+private fun ColorPreviewColumn(label: String, color: Int) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, color = IdjThemeColors.secondary, fontSize = 13.sp)
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.size(40.dp).background(Color(color), RoundedCornerShape(8.dp)))
+    }
+}
+
+@Composable
+private fun HueSatWheelPicker(hsv: FloatArray, onHsvChanged: (FloatArray) -> Unit, modifier: Modifier = Modifier) {
+    val wheelSize = 240.dp
+    val density = LocalDensity.current
+    val wheelSizePx = with(density) { wheelSize.toPx() }
+    val radiusPx = wheelSizePx / 2f
+    val indicatorOffset = remember(hsv) {
+        val angleRad = Math.toRadians(hsv[0].toDouble())
+        val r = hsv[1] * radiusPx
+        Offset(
+            (radiusPx + r * cos(angleRad)).toFloat(),
+            (radiusPx + r * sin(angleRad)).toFloat(),
+        )
+    }
+    Canvas(
+        modifier = modifier.size(wheelSize).pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                updateHsvFromTouch(down.position, radiusPx, hsv, onHsvChanged)
+                drag(down.id) { change ->
+                    updateHsvFromTouch(change.position, radiusPx, hsv, onHsvChanged)
+                    change.consume()
+                }
+            }
+        },
+    ) {
+        val center = Offset(radiusPx, radiusPx)
+        drawCircle(
+            brush = Brush.sweepGradient(
+                colors = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red),
+                center = center,
+            ),
+        )
+        drawCircle(
+            brush = Brush.radialGradient(colors = listOf(Color.White, Color.White.copy(alpha = 0f)), center = center, radius = radiusPx),
+        )
+        drawCircle(color = Color.White, radius = 10f, center = indicatorOffset, style = Stroke(width = 3f))
+        drawCircle(color = Color.Black, radius = 10f, center = indicatorOffset, style = Stroke(width = 1f))
+    }
+}
+
+private fun updateHsvFromTouch(offset: Offset, radiusPx: Float, currentHsv: FloatArray, onHsvChanged: (FloatArray) -> Unit) {
+    val cx = offset.x - radiusPx
+    val cy = offset.y - radiusPx
+    val r = sqrt(cx * cx + cy * cy).coerceAtMost(radiusPx)
+    val s = (r / radiusPx).coerceIn(0f, 1f)
+    var h = Math.toDegrees(atan2(cy.toDouble(), cx.toDouble())).toFloat()
+    if (h < 0f) h += 360f
+    val v = if (currentHsv[2] <= 0f) 1f else currentHsv[2]
+    onHsvChanged(floatArrayOf(h, s, v))
 }
 
 /** Maintenance row: runs [work] and reports its message in the footer. */
