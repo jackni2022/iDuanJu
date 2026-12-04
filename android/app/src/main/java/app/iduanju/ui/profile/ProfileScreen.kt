@@ -554,8 +554,6 @@ internal fun CoverCell(title: String, cover: String, modifier: Modifier = Modifi
     }
 }
 
-/** 主题配色（AVBox 种子色） + 玻璃质感 + 通透度 + 电视端模式切换; its own scope so dragging the slider recomposes only these rows. */
-@Composable
 /**
  * 主题模式：自动 / 浅色 / 深色，与 AVBox 的 ThemeModeRow 同款（切深色整站变暗）。
  * 单独成组：跟 AVBox 的主题页一样，模式、配色、外观各是一张卡，中间留白，层次分开，
