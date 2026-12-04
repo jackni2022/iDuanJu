@@ -97,7 +97,8 @@ object AvboxThemePref {
      */
     fun dynamicScheme(isDark: Boolean): ColorScheme? {
         if (isDefault) return null
-        return dynamicColorScheme(seedColor = seed.color, isDark = isDark, style = style.style)
+        // 2.1.0 里 isAmoled 是必传参数（5.0.1 才给了默认值），这里固定 false。
+        return dynamicColorScheme(seedColor = seed.color, isDark = isDark, isAmoled = false, style = style.style)
     }
 }
 
