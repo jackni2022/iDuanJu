@@ -1,6 +1,8 @@
 package app.iduanju.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -31,6 +33,9 @@ import app.iduanju.data.WatchProgress
 import app.iduanju.ui.LocalNavigate
 import app.iduanju.ui.components.*
 import app.iduanju.ui.home.rootBottomInset
+import app.iduanju.ui.theme.AvboxSeeds
+import app.iduanju.ui.theme.AvboxStyles
+import app.iduanju.ui.theme.AvboxThemePref
 import app.iduanju.ui.theme.IdjDarkColors
 import app.iduanju.ui.theme.IdjThemeColors
 import coil.compose.AsyncImage
@@ -520,12 +525,43 @@ internal fun CoverCell(title: String, cover: String, modifier: Modifier = Modifi
     }
 }
 
-/** 玻璃质感 + 通透度 + 电视端模式切换; its own scope so dragging the slider recomposes only these rows. */
+/** 主题配色（AVBox 种子色） + 玻璃质感 + 通透度 + 电视端模式切换; its own scope so dragging the slider recomposes only these rows. */
 @Composable
 private fun AppearanceRows() {
     val c = IdjThemeColors
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.fillMaxWidth()) {
+        // AVBox 主题配色：8 个种子色圆点 + 9 种配色风格；默认恢复 iDuanJu 原生深/浅色。
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("主题配色", color = c.text, fontSize = 16.sp)
+            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                item {
+                    val defaultOn = AvboxThemePref.isDefault
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(c.glass)
+                            .clickable { AvboxThemePref.updateSeed(AvboxSeeds.DEFAULT) }
+                            .border(if (defaultOn) 2.dp else 1.dp, if (defaultOn) c.text else c.hairline, CircleShape)
+                            .testTag("profile.theme.seed.默认"),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("默", color = c.secondary, fontSize = 12.sp) }
+                }
+                items(AvboxSeeds.ALL.drop(1)) { seed ->
+                    val on = AvboxThemePref.seed == seed
+                    Box(
+                        Modifier.size(32.dp).clip(CircleShape).background(seed.color)
+                            .clickable { AvboxThemePref.updateSeed(seed) }
+                            .border(if (on) 2.dp else 1.dp, if (on) c.text else c.hairline, CircleShape)
+                            .testTag("profile.theme.seed.${seed.label}"),
+                    ) {}
+                }
+            }
+            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(AvboxStyles.ALL) { s ->
+                    ToneChip(s.label, AvboxThemePref.style == s, enabled = !AvboxThemePref.isDefault) { AvboxThemePref.updateStyle(s) }
+                }
+            }
+        }
+        RowDivider()
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("玻璃质感", color = c.text, fontSize = 16.sp)
             SegmentedTabs(GlassStyle.entries, GlassStylePref.style, { it.label }, { GlassStylePref.update(it) })

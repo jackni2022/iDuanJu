@@ -137,6 +137,8 @@ dependencies {
     implementation("androidx.compose.animation:animation:1.9.4")
     implementation("androidx.compose.runtime:runtime:1.9.4")
     implementation("androidx.compose.material3:material3")
+    // AVBox 主题配色：种子色生成 Material 3 配色 (AVBox 上游同款，material-kolor 5.0.1)
+    implementation("com.materialkolor:material-kolor:5.0.1")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.navigation:navigation-compose:2.8.5")

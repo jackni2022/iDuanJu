@@ -144,7 +144,17 @@ val LocalIdjColors = staticCompositionLocalOf { Dark }
 @Composable
 fun IdjTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val colors = if (dark) Dark else Light
-    val scheme = if (dark) darkColorScheme(
+    // AVBox 主题配色：选中种子色时，主色/辅色/第三色取 MaterialKolor 由种子色生成的配色；
+    // 背景、表面、描边保持 iDuanJu 原生 token，玻璃质感不受影响。默认种子保持原样。
+    val avboxScheme = AvboxThemePref.dynamicScheme(dark)
+    val scheme = if (avboxScheme != null) {
+        avboxScheme.copy(
+            background = colors.bg, surface = colors.surface,
+            onBackground = colors.text, onSurface = colors.text,
+            surfaceContainer = colors.sheet, surfaceContainerLow = colors.sheet,
+            surfaceContainerHigh = colors.sheet, outline = colors.glassBorder, outlineVariant = colors.hairline,
+        )
+    } else if (dark) darkColorScheme(
         primary = colors.accent, onPrimary = colors.onAccent, background = colors.bg,
         surface = colors.surface, onBackground = colors.text, onSurface = colors.text,
         secondary = colors.secondary, error = colors.danger, surfaceContainer = colors.sheet, surfaceContainerLow = colors.sheet,
@@ -155,7 +165,8 @@ fun IdjTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> U
         secondary = colors.secondary, error = colors.danger, surfaceContainer = colors.sheet, surfaceContainerLow = colors.sheet,
         surfaceContainerHigh = colors.sheet, outline = colors.glassBorder, outlineVariant = colors.hairline,
     )
-    CompositionLocalProvider(LocalIdjColors provides colors) {
+    val themedColors = if (avboxScheme != null) colors.withAvboxAccent(avboxScheme) else colors
+    CompositionLocalProvider(LocalIdjColors provides themedColors) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

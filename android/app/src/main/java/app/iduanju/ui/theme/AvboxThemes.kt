@@ -1,0 +1,122 @@
+package app.iduanju.ui.theme
+
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.materialkolor.PaletteStyle
+import com.materialkolor.dynamicColorScheme
+
+/**
+ * AVBox 上游 (lwang1997/AVBox) 的主题：8 个预设种子色 + 9 种 Material 配色风格。
+ *
+ * AVBox 的做法是种子色经 MaterialKolor 生成整套 Material 3 配色；这里照搬同一套数值
+ * （ThemeConfig.kt 的 PresetSeeds / PaletteStyles），默认种子（0）保持 iDuanJu 原生深/浅色不变。
+ * 入口在「我的 → 外观 → 主题配色」，存在 SharedPreferences "idj" 里，与玻璃质感同一份配置。
+ */
+
+/** 一个 AVBox 种子色；argb == 0 表示「默认」，不启用种子色。 */
+data class AvboxSeed(val label: String, val argb: Int) {
+    val color: Color get() = Color(argb)
+}
+
+object AvboxSeeds {
+    val DEFAULT = AvboxSeed("默认", 0)
+
+    /** 与 AVBox PresetSeeds 同值同顺序：红（默认种子）、橙、黄、绿、青、蓝、紫、粉。 */
+    val ALL: List<AvboxSeed> = listOf(
+        DEFAULT,
+        AvboxSeed("红", 0xFFD02020.toInt()),
+        AvboxSeed("橙", 0xFFE07A00.toInt()),
+        AvboxSeed("黄", 0xFFB08000.toInt()),
+        AvboxSeed("绿", 0xFF208040.toInt()),
+        AvboxSeed("青", 0xFF008080.toInt()),
+        AvboxSeed("蓝", 0xFF1B6EF3.toInt()),
+        AvboxSeed("紫", 0xFF6750A4.toInt()),
+        AvboxSeed("粉", 0xFFB04080.toInt()),
+    )
+
+    fun fromArgb(argb: Int): AvboxSeed = ALL.firstOrNull { it.argb == argb } ?: DEFAULT
+}
+
+/** 一种 AVBox 配色风格（MaterialKolor PaletteStyle），名字取自 AVBox 的中文文案。 */
+data class AvboxStyle(val label: String, val style: PaletteStyle)
+
+object AvboxStyles {
+    val DEFAULT = AvboxStyle("柔和", PaletteStyle.TonalSpot)
+
+    val ALL: List<AvboxStyle> = listOf(
+        DEFAULT,
+        AvboxStyle("鲜艳", PaletteStyle.Vibrant),
+        AvboxStyle("表现力", PaletteStyle.Expressive),
+        AvboxStyle("中性", PaletteStyle.Neutral),
+        AvboxStyle("单色", PaletteStyle.Monochrome),
+        AvboxStyle("保真", PaletteStyle.Fidelity),
+        AvboxStyle("内容", PaletteStyle.Content),
+        AvboxStyle("彩虹", PaletteStyle.Rainbow),
+        AvboxStyle("水果沙拉", PaletteStyle.FruitSalad),
+    )
+
+    fun fromName(name: String?): AvboxStyle = ALL.firstOrNull { it.style.name == name } ?: DEFAULT
+}
+
+/** 全局主题配色，SharedPreferences 持久化，改了立即生效（与 GlassStylePref 同一模式）。 */
+object AvboxThemePref {
+    private const val PREFS = "idj"
+    private const val KEY_SEED = "ui.theme.avbox.seed"
+    private const val KEY_STYLE = "ui.theme.avbox.style"
+
+    private val prefs by lazy {
+        runCatching { app.iduanju.IdjApp.instance.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE) }.getOrNull()
+    }
+
+    var seed: AvboxSeed by mutableStateOf(AvboxSeeds.fromArgb(prefs?.getInt(KEY_SEED, 0) ?: 0))
+        private set
+
+    var style: AvboxStyle by mutableStateOf(AvboxStyles.fromName(prefs?.getString(KEY_STYLE, null)))
+        private set
+
+    val isDefault: Boolean get() = seed == AvboxSeeds.DEFAULT
+
+    fun updateSeed(newSeed: AvboxSeed) {
+        if (seed == newSeed) return
+        seed = newSeed
+        prefs?.edit()?.putInt(KEY_SEED, newSeed.argb)?.apply()
+    }
+
+    fun updateStyle(newStyle: AvboxStyle) {
+        if (style == newStyle) return
+        style = newStyle
+        prefs?.edit()?.putString(KEY_STYLE, newStyle.style.name)?.apply()
+    }
+
+    /**
+     * MaterialKolor 由当前种子色 + 风格生成的配色；默认主题返回 null（用 iDuanJu 原生配色）。
+     * 与 AVBox 的 AppThemeState.customScheme 同一个调用。
+     */
+    fun dynamicScheme(isDark: Boolean): ColorScheme? {
+        if (isDefault) return null
+        return dynamicColorScheme(seedColor = seed.color, isDark = isDark, style = style.style)
+    }
+}
+
+/**
+ * 把 [IdjColors] 的强调色一族换成种子色配色里的主色/辅色/第三色，其余 token
+ * （背景、表面、文字、玻璃、描边）保持 iDuanJu 原生值，玻璃质感不受影响。
+ * 透明度沿用原生深/浅色板里同一 token 的比例。
+ */
+internal fun IdjColors.withAvboxAccent(scheme: ColorScheme): IdjColors {
+    val soft = if (dark) 0.15f else 0.11f
+    val line = if (dark) 0.44f else 0.36f
+    return copy(
+        accent = scheme.primary,
+        accentWarm = scheme.tertiary,
+        onAccent = scheme.onPrimary,
+        accentSoft = scheme.primary.copy(alpha = soft),
+        accentLine = scheme.primary.copy(alpha = line),
+        warmSoft = scheme.tertiary.copy(alpha = soft),
+        ambientWarm = listOf(scheme.primary.copy(alpha = 0.14f), scheme.tertiary.copy(alpha = 0.05f)),
+        ambientCool = listOf(scheme.secondary.copy(alpha = 0.12f), scheme.tertiary.copy(alpha = 0.04f)),
+    )
+}
