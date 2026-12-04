@@ -346,6 +346,8 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                     ) {
                         item("content", "group") { contentGroupBlock() }
                         item("backup", "group") { backupGroupBlock() }
+                        item("theme-mode", "group") { GroupItem("主题模式") { ThemeModeBlock() } }
+                        item("theme-colors", "group") { GroupItem("主题配色") { ThemeColorsBlock() } }
                         item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                         item("manage", "group") { manageGroupBlock() }
                         item("maintenance", "group") { maintenanceGroupBlock() }
@@ -382,6 +384,8 @@ fun ProfileScreen(onOpenDetail: (String) -> Unit = {}) {
                 item("library", "group") { libraryGroupBlock() }
                 item("content", "group") { contentGroupBlock() }
                 item("backup", "group") { backupGroupBlock() }
+                item("theme-mode", "group") { GroupItem("主题模式") { ThemeModeBlock() } }
+                item("theme-colors", "group") { GroupItem("主题配色") { ThemeColorsBlock() } }
                 item("look", "group") { GroupItem("外观") { AppearanceRows() } }
                 item("manage", "group") { manageGroupBlock() }
                 item("maintenance", "group") { maintenanceGroupBlock() }
@@ -552,58 +556,80 @@ internal fun CoverCell(title: String, cover: String, modifier: Modifier = Modifi
 
 /** 主题配色（AVBox 种子色） + 玻璃质感 + 通透度 + 电视端模式切换; its own scope so dragging the slider recomposes only these rows. */
 @Composable
+/**
+ * 主题模式：自动 / 浅色 / 深色，与 AVBox 的 ThemeModeRow 同款（切深色整站变暗）。
+ * 单独成组：跟 AVBox 的主题页一样，模式、配色、外观各是一张卡，中间留白，层次分开，
+ * 不要全挤在一张卡里只用细线隔开。
+ */
+@Composable
+private fun ThemeModeBlock() {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp)) {
+        SegmentedTabs(
+            AvboxThemeMode.entries, AvboxThemePref.mode, { it.label }, { AvboxThemePref.updateMode(it) },
+            icon = {
+                when (it) {
+                    AvboxThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
+                    AvboxThemeMode.LIGHT -> Icons.Filled.LightMode
+                    AvboxThemeMode.DARK -> Icons.Filled.DarkMode
+                }
+            },
+        )
+    }
+}
+
+/**
+ * 主题配色：AVBox 的 8 张种子色预览卡（卡上直接画出该种子色的主色/辅色/第三色），
+ * 点卡立即换色；右上角「默认」恢复 iDuanJu 原生深/浅色。单独成组。
+ */
+@Composable
+private fun ThemeColorsBlock() {
+    val c = IdjThemeColors
+    var pickerOpen by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            ToneChip("默认", AvboxThemePref.isDefault, small = true) { AvboxThemePref.updateSeed(0) }
+        }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            AvboxSeeds.ALL.drop(1).chunked(4).forEach { rowSeeds ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    rowSeeds.forEach { seed -> AvboxSeedCard(seed, Modifier.weight(1f)) }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("自定义颜色", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            val swatchColor = if (AvboxThemePref.seedArgb != 0) Color(AvboxThemePref.seedArgb) else c.accent
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(swatchColor)
+                    .border(1.dp, c.hairline, RoundedCornerShape(8.dp))
+                    .clickable { pickerOpen = true }
+                    .testTag("profile.theme.custom"),
+            ) {}
+        }
+        Text("配色风格", color = c.text, fontSize = 16.sp)
+        LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(AvboxStyles.ALL) { s ->
+                ToneChip(s.label, AvboxThemePref.style == s, enabled = !AvboxThemePref.isDefault) { AvboxThemePref.updateStyle(s) }
+            }
+        }
+    }
+
+    if (pickerOpen) {
+        val initialArgb = if (AvboxThemePref.seedArgb != 0) AvboxThemePref.seedArgb else c.accent.toArgb()
+        AvboxColorPickerSheet(
+            initialColor = initialArgb,
+            onConfirm = { argb -> AvboxThemePref.updateSeed(argb) },
+            onDismiss = { pickerOpen = false },
+        )
+    }
+}
+
+/** 外观：玻璃质感 + 切换电视版（主题模式 / 主题配色已拆成单独的组）。 */
+@Composable
 private fun AppearanceRows() {
     val c = IdjThemeColors
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var pickerOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        // 主题模式：自动 / 浅色 / 深色，与 AVBox 的 ThemeModeRow 同款（切深色整站变暗）。
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("主题模式", color = c.text, fontSize = 16.sp)
-            SegmentedTabs(
-                AvboxThemeMode.entries, AvboxThemePref.mode, { it.label }, { AvboxThemePref.updateMode(it) },
-                icon = {
-                    when (it) {
-                        AvboxThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
-                        AvboxThemeMode.LIGHT -> Icons.Filled.LightMode
-                        AvboxThemeMode.DARK -> Icons.Filled.DarkMode
-                    }
-                },
-            )
-        }
-        RowDivider()
-        // 主题配色：AVBox 的 8 张种子色预览卡（卡上直接画出该种子色的主色/辅色/第三色），
-        // 点卡立即换色；右上角「默认」恢复 iDuanJu 原生深/浅色。
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("主题配色", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                ToneChip("默认", AvboxThemePref.isDefault, small = true) { AvboxThemePref.updateSeed(0) }
-            }
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                AvboxSeeds.ALL.drop(1).chunked(4).forEach { rowSeeds ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        rowSeeds.forEach { seed -> AvboxSeedCard(seed, Modifier.weight(1f)) }
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("自定义颜色", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                val swatchColor = if (AvboxThemePref.seedArgb != 0) Color(AvboxThemePref.seedArgb) else c.accent
-                Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)).background(swatchColor)
-                        .border(1.dp, c.hairline, RoundedCornerShape(8.dp))
-                        .clickable { pickerOpen = true }
-                        .testTag("profile.theme.custom"),
-                ) {}
-            }
-            Text("配色风格", color = c.text, fontSize = 16.sp)
-            LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(AvboxStyles.ALL) { s ->
-                    ToneChip(s.label, AvboxThemePref.style == s, enabled = !AvboxThemePref.isDefault) { AvboxThemePref.updateStyle(s) }
-                }
-            }
-        }
-        RowDivider()
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("玻璃质感", color = c.text, fontSize = 16.sp)
             SegmentedTabs(GlassStyle.entries, GlassStylePref.style, { it.label }, { GlassStylePref.update(it) })
@@ -625,15 +651,6 @@ private fun AppearanceRows() {
         ) {
             app.iduanju.ui.tv.TvModePrefs.switchToTvUi(ctx)
         }
-    }
-
-    if (pickerOpen) {
-        val initialArgb = if (AvboxThemePref.seedArgb != 0) AvboxThemePref.seedArgb else c.accent.toArgb()
-        AvboxColorPickerSheet(
-            initialColor = initialArgb,
-            onConfirm = { argb -> AvboxThemePref.updateSeed(argb) },
-            onDismiss = { pickerOpen = false },
-        )
     }
 }
 
