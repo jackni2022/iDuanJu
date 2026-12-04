@@ -679,7 +679,7 @@ private fun scaledHeight(base: Dp): Dp = base * LocalDensity.current.fontScale.c
 // LIQUID: sheer glass track with a specular rim + glossy refractive thumb; FROSTED: frosted track + solid thumb.
 
 @Composable
-fun <T> SegmentedTabs(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> SegmentedTabs(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier, icon: ((T) -> ImageVector)? = null) {
     val c = IdjThemeColors
     val liquid = GlassStylePref.style == GlassStyle.LIQUID
     val idx = items.indexOf(selected).coerceAtLeast(0)
@@ -705,7 +705,11 @@ fun <T> SegmentedTabs(items: List<T>, selected: T, label: (T) -> String, onSelec
                 val col by animateColorAsState(if (on) activeInk else c.secondary, label = "segc")
                 Box(Modifier.weight(1f).fillMaxHeight().selectable(on, remember { MutableInteractionSource() }, null, role = Role.Tab) { onSelect(it) }
                     .semantics { contentDescription = "seg.${label(it)}" }, contentAlignment = Alignment.Center) {
-                    Text(label(it), color = col, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val ic = icon?.invoke(it)
+                        if (ic != null) Icon(ic, null, tint = col, modifier = Modifier.size(17.dp))
+                        Text(label(it), color = col, fontSize = 13.5.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                    }
                 }
             }
         }

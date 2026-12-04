@@ -6,7 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -138,7 +138,12 @@ private val Light = IdjColors(
     favorite = Color(0xFFE63984),
 )
 
-val LocalIdjColors = staticCompositionLocalOf { Dark }
+/**
+ * 必须是 compositionLocalOf（不是 static）：主题种子色/模式一改，所有读颜色的页面都要
+ * 立即重组。static 的话提供方换了值，下游读到的还是旧颜色——点种子色卡片、切深色都
+ * 看不出变化（2026-12-04 教训：自定义颜色色块会变，整站颜色不动）。
+ */
+val LocalIdjColors = compositionLocalOf { Dark }
 
 /**
  * The player, image viewer and readers stay dark: wrap them in `IdjTheme(dark = true)`.

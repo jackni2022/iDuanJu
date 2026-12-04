@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LiveTv
@@ -555,14 +558,23 @@ private fun AppearanceRows() {
     var pickerOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         // 主题模式：自动 / 浅色 / 深色，与 AVBox 的 ThemeModeRow 同款（切深色整站变暗）。
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("主题模式", color = c.text, fontSize = 16.sp)
-            SegmentedTabs(AvboxThemeMode.entries, AvboxThemePref.mode, { it.label }, { AvboxThemePref.updateMode(it) })
+            SegmentedTabs(
+                AvboxThemeMode.entries, AvboxThemePref.mode, { it.label }, { AvboxThemePref.updateMode(it) },
+                icon = {
+                    when (it) {
+                        AvboxThemeMode.SYSTEM -> Icons.Filled.BrightnessAuto
+                        AvboxThemeMode.LIGHT -> Icons.Filled.LightMode
+                        AvboxThemeMode.DARK -> Icons.Filled.DarkMode
+                    }
+                },
+            )
         }
         RowDivider()
         // 主题配色：AVBox 的 8 张种子色预览卡（卡上直接画出该种子色的主色/辅色/第三色），
         // 点卡立即换色；右上角「默认」恢复 iDuanJu 原生深/浅色。
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("主题配色", color = c.text, fontSize = 16.sp, modifier = Modifier.weight(1f))
                 ToneChip("默认", AvboxThemePref.isDefault, small = true) { AvboxThemePref.updateSeed(0) }
@@ -644,10 +656,10 @@ private fun AvboxSeedCard(seed: app.iduanju.ui.theme.AvboxSeed, modifier: Modifi
             .border(if (selected) 2.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
             .clickable { AvboxThemePref.updateSeed(seed.argb) }
             .testTag("profile.theme.seed.${seed.label}")
-            .padding(10.dp),
+            .padding(12.dp),
     ) {
         Box(
-            Modifier.align(Alignment.TopStart).fillMaxWidth(0.6f).height(11.dp)
+            Modifier.align(Alignment.TopStart).fillMaxWidth(0.6f).height(12.dp)
                 .background(preview.primary, RoundedCornerShape(6.dp)),
         )
         if (selected) {
@@ -664,8 +676,8 @@ private fun AvboxSeedCard(seed: app.iduanju.ui.theme.AvboxSeed, modifier: Modifi
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(Modifier.weight(1f).height(11.dp).background(preview.secondary, RoundedCornerShape(3.dp)))
-                Box(Modifier.weight(1f).height(11.dp).background(preview.tertiary, RoundedCornerShape(3.dp)))
+                Box(Modifier.weight(1f).height(12.dp).background(preview.secondary, RoundedCornerShape(3.dp)))
+                Box(Modifier.weight(1f).height(12.dp).background(preview.tertiary, RoundedCornerShape(3.dp)))
             }
             Text(seed.label, color = preview.onSurface, fontSize = 12.sp, maxLines = 1)
         }
